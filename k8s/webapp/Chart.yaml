@@ -1,0 +1,6 @@
+apiVersion: v2
+name: webapp
+description: CRUD web application, PostgreSQL and schema migration
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

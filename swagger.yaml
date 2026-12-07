@@ -1,0 +1,74 @@
+openapi: 3.0.0
+info:
+  title: Lab 4 Catalog API
+  version: 1.0.0
+  description: CRUD API for a catalog persisted in PostgreSQL
+paths:
+  /api/items:
+    get:
+      summary: List items
+      responses:
+        "200":
+          description: Items
+    post:
+      summary: Create an item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/ItemFields"
+                - required: [name]
+      responses:
+        "201":
+          description: Item created
+        "400":
+          description: Invalid input
+  /api/items/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: Read an item
+      responses:
+        "200":
+          description: Item
+        "404":
+          description: Item not found
+    put:
+      summary: Update the supplied item fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemFields"
+      responses:
+        "200":
+          description: Item updated
+        "400":
+          description: Invalid input
+        "404":
+          description: Item not found
+    delete:
+      summary: Delete an item
+      responses:
+        "200":
+          description: Item deleted
+        "404":
+          description: Item not found
+components:
+  schemas:
+    ItemFields:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string

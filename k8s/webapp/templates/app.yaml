@@ -1,0 +1,54 @@
+{{- $root := . }}
+{{- range $name := list "api" "frontend" }}
+{{- $config := index $root.Values $name }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $root.Release.Name }}-{{ $name }}
+spec:
+  replicas: {{ $config.replicas }}
+  selector:
+    matchLabels:
+      app: {{ $root.Release.Name }}-{{ $name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $root.Release.Name }}-{{ $name }}
+    spec:
+      {{- with $root.Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ printf "%s:%s" $config.image (default $root.Chart.AppVersion $root.Values.imageTag) | quote }}
+          imagePullPolicy: {{ $root.Values.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ if eq $name "frontend" }}80{{ else }}{{ $config.port }}{{ end }}
+          readinessProbe:
+            httpGet:
+              path: {{ if eq $name "api" }}/api/ready{{ else }}/{{ end }}
+              port: http
+          {{- if eq $name "api" }}
+          env:
+            - name: PORT
+              value: {{ $config.port | quote }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "webapp.dbSecret" $root }}
+                  key: DATABASE_URL
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $root.Release.Name }}-{{ $name }}
+spec:
+  selector:
+    app: {{ $root.Release.Name }}-{{ $name }}
+  ports:
+    - port: {{ $config.port }}
+      targetPort: http
+{{- end }}

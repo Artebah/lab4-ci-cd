@@ -1,0 +1,86 @@
+name: Lab 4 CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: lab
+          POSTGRES_USER: lab
+          POSTGRES_PASSWORD: lab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lab -d lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://lab:lab@127.0.0.1:5432/lab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run migrate && npm run migrate
+      - run: npm test
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0
+      - name: Lint, render and package Helm chart
+        run: |
+          helm lint k8s/webapp --strict
+          helm template lab4 k8s/webapp -n webapp-lab > rendered.yaml
+          helm package k8s/webapp --destination dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: helm-chart
+          path: dist/*.tgz
+          if-no-files-found: error
+
+  images:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - component: api
+            context: .
+            dockerfile: Dockerfile
+          - component: frontend
+            context: frontend
+            dockerfile: frontend/Dockerfile
+          - component: migration
+            context: .
+            dockerfile: Dockerfile.migration
+    steps:
+      - uses: actions/checkout@v4
+      - id: registry
+        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.registry.outputs.prefix }}-${{ matrix.component }}:${{ github.sha }}
