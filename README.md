@@ -17,9 +17,9 @@ helm show chart dist/webapp-0.1.0.tgz
 
 ```powershell
 kind create cluster --name lab4
-docker build -t lab4-api:1.0.0 .
-docker build -t lab4-frontend:1.0.0 frontend
-docker build -f Dockerfile.migration -t lab4-migration:1.0.0 .
+docker build --provenance=false -t lab4-api:1.0.0 .
+docker build --provenance=false -t lab4-frontend:1.0.0 frontend
+docker build --provenance=false -f Dockerfile.migration -t lab4-migration:1.0.0 .
 kind load docker-image lab4-api:1.0.0 lab4-frontend:1.0.0 lab4-migration:1.0.0 --name lab4
 helm upgrade --install traefik traefik --repo https://traefik.github.io/charts --version 37.1.1 -n traefik --create-namespace --set service.type=ClusterIP --wait
 helm upgrade --install lab4 dist/webapp-0.1.0.tgz -n webapp-lab --create-namespace --wait --wait-for-jobs --timeout 5m
